@@ -1,0 +1,98 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: Dhoop - single-screen React app with Lambda + DynamoDB backend
+
+Resources:
+  DhoopTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: pk
+          AttributeType: S
+      KeySchema:
+        - AttributeName: pk
+          KeyType: HASH
+      TimeToLiveSpecification:
+        AttributeName: expiresAt
+        Enabled: true
+      SSESpecification:
+        SSEEnabled: true
+
+  DhoopHttpApi:
+    Type: AWS::Serverless::HttpApi
+    Properties:
+      StageName: $default
+      DefaultRouteSettings:
+        ThrottlingBurstLimit: 50
+        ThrottlingRateLimit: 20
+
+  DhoopFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: dist/
+      Handler: handler.handler
+      Runtime: nodejs22.x
+      Architectures: [arm64]
+      MemorySize: 256
+      Timeout: 10
+      Environment:
+        Variables:
+          TABLE_NAME: !Ref DhoopTable
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action:
+                - dynamodb:GetItem
+                - dynamodb:PutItem
+              Resource: !GetAtt DhoopTable.Arn
+      Events:
+        Root:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref DhoopHttpApi
+            Path: /
+            Method: GET
+        Index:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref DhoopHttpApi
+            Path: /index.html
+            Method: GET
+        Sun:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref DhoopHttpApi
+            Path: /sun.svg
+            Method: GET
+        Licenses:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref DhoopHttpApi
+            Path: /LICENSES.txt
+            Method: GET
+        Assets:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref DhoopHttpApi
+            Path: /assets/{file}
+            Method: GET
+        Api:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref DhoopHttpApi
+            Path: /api/{proxy+}
+            Method: ANY
+
+  DhoopFunctionLogs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub /aws/lambda/${DhoopFunction}
+      RetentionInDays: 14
+
+Outputs:
+  ApiUrl:
+    Description: Dhoop app URL
+    Value: !Sub https://${DhoopHttpApi}.execute-api.${AWS::Region}.${AWS::URLSuffix}/
+  TableName:
+    Value: !Ref DhoopTable
