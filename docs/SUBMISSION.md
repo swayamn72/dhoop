@@ -1,13 +1,15 @@
-# Dhoop — a sunny break between classes
+# Dhoop — a sunnier way to class
 
-A student walks out of the library at IIT Delhi at 2:15 on a December afternoon. Their next class is an hour away. The café looks sunny, but in our model that sunlight will last just 23 more minutes. Where could they sit for the whole break?
+A student leaving IIT Delhi’s library at 2:15 PM on a cold December afternoon has a choice. Would they walk 14 seconds longer for 53 more seconds in the sun?
 
-Dhoop lets them scrub through moving campus shadows, compare five places or drop a pin. It checks the sun’s path against buildings and trees for every minute of the break. In the demo, Library Green is shaded. Moving about seven metres northeast gives an estimated 79 minutes of continuous sunlight. One link lets a friend reopen the same place, date, time and duration.
+**Sun walks** compares 22 paths to Central Avenue in the demo. We check where buildings and trees cast shade as the student reaches each stretch, limiting detours to 35%. The shortest walk takes 3m 15s, with 66% in direct sun under clear skies. The sunniest takes 3m 29s, with 87% in sun.
 
-The pilot uses OpenStreetMap building outlines and estimated heights and trees. Results assume clear skies. Fog, seating and access still need an in-person check.
+**Sunny spots** helps between classes. At the same time, the coffee corner has just 23 minutes of sun left. For an hour-long break near shaded Library Green, Dhoop finds a pin seven metres northeast with 79 minutes of modelled sunlight. A friend can reopen the plan from a link.
 
-**AWS.** We used the open-source AWS SDK for JavaScript v3 to cache daily forecasts and save seven-day plans in DynamoDB Local. AWS Lambda Powertools handles structured API error logging. The demo shows a cache hit and a saved plan read back via the SDK. The repository also includes an AWS SAM template for API Gateway, Lambda and DynamoDB. We ran the demo locally.
+Open-Meteo forecasts flag fog and cloud. Heights and trees are estimated. Two dated photos helped us spot a missing walkway, and students can check a prediction on site.
 
-**Tools and credits.** OpenAI Codex and Anthropic Claude Code assisted with implementation, illustrations, tests and review. Kokoro supplied synthetic narration. Map data © OpenStreetMap contributors under ODbL 1.0. SunCalc provides solar positions. See the [full credits](../public/LICENSES.txt) and [data notes](DATA.md).
+**AWS** powers the local demo through the open-source AWS SDK for JavaScript v3 and Powertools for AWS Lambda. DynamoDB Local caches routes, weather and daily sunlight windows and stores seven-day plans. The video shows a saved pin read back through the SDK and the packaged Lambda handler passing integration checks. The repository includes an AWS SAM template for cloud deployment.
+
+**Tools and credits** include OpenAI Codex and Anthropic Claude Code for implementation, illustrations, tests and review, plus Kokoro for synthetic narration. Map data © OpenStreetMap contributors under ODbL 1.0. Weather data by Open-Meteo under CC BY 4.0. Solar positions by SunCalc. See the [credits](../public/LICENSES.txt) and [model notes](DATA.md).
 
 **Repository** [github.com/swayamn72/dhoop](https://github.com/swayamn72/dhoop)
