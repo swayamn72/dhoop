@@ -230,16 +230,7 @@ export function shade(site: Site, point: Point, sun: Sun): string | null {
  * These are clear-sky windows, not a promise of sunshine; see the header note.
  */
 export function windows(site: Site, point: Point, date: string): Window[] {
-  for (const b of site.buildings) {
-    const xs = b.footprint.map((p) => p[0]),
-      zs = b.footprint.map((p) => p[1])
-    bounds.set(b, {
-      left: Math.min(...xs),
-      right: Math.max(...xs),
-      top: Math.min(...zs),
-      bottom: Math.max(...zs),
-    })
-  }
+  indexBounds(site)
   const day = solarDay(site.lat, site.lng, date)
   const out: Window[] = []
   let start = -1
@@ -251,10 +242,23 @@ export function windows(site: Site, point: Point, date: string): Window[] {
       start = -1
     }
   }
-  for (const b of site.buildings) bounds.delete(b)
   return out
 }
 const bounds = new WeakMap<Building, { left: number; right: number; top: number; bottom: number }>()
+// Campus footprints are static. Reindex on entry to each batch of probes so
+// even an edited site gets a fresh bounding box before ray casting.
+export function indexBounds(site: Site) {
+  for (const b of site.buildings) {
+    const xs = b.footprint.map((p) => p[0]),
+      zs = b.footprint.map((p) => p[1])
+    bounds.set(b, {
+      left: Math.min(...xs),
+      right: Math.max(...xs),
+      top: Math.min(...zs),
+      bottom: Math.max(...zs),
+    })
+  }
+}
 
 /**
  * First contiguous run of IST minutes with the sun's centre above the geometric horizon (y > 0).

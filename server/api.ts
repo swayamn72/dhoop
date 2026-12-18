@@ -3,6 +3,8 @@ import { GetCommand, PutCommand, type DynamoDBDocumentClient } from '@aws-sdk/li
 import { Logger } from '@aws-lambda-powertools/logger'
 import { randomBytes } from 'node:crypto'
 import { forecast, validDate, validPlan } from '../src/forecast'
+import { compareWalks, stops } from '../src/walk'
+import { loadWeather } from './weather'
 
 export type ApiResponse = { statusCode: number; body: string; headers: Record<string, string> }
 export type Api = (method: string, path: string, rawBody?: string) => Promise<ApiResponse>
@@ -55,10 +57,8 @@ export function makeApi(doc: DynamoDBDocumentClient, table: string): Api {
     return json(200, { ok: true, mode: process.env.DYNAMO_ENDPOINT ? 'local' : 'aws', table }, true)
   }
 
-  async function getDay(date: string): Promise<ApiResponse> {
-    if (!DATE_RE.test(date) || !validDate(date)) return fail(400, 'Invalid date')
+  async function cached(pk: string, compute: () => unknown, ttl: number): Promise<ApiResponse> {
     const now = nowSec()
-    const pk = `day#${MAP_VERSION}#${date}`
     const { Item } = await guard(doc.send(new GetCommand({ TableName: table, Key: { pk } })))
     // TTL deletion is lazy, so expiry is checked here as well.
     if (
@@ -69,16 +69,20 @@ export function makeApi(doc: DynamoDBDocumentClient, table: string): Api {
     ) {
       return json(200, { forecast: JSON.parse(Item.data) as unknown, source: 'cache' })
     }
-    const result = forecast(date)
+    const result = compute()
     await guard(
       doc.send(
         new PutCommand({
           TableName: table,
-          Item: { pk, data: JSON.stringify(result), expiresAt: now + DAY_TTL },
+          Item: { pk, data: JSON.stringify(result), expiresAt: now + ttl },
         }),
       ),
     )
     return json(200, { forecast: result, source: 'computed' })
+  }
+  async function getDay(date: string): Promise<ApiResponse> {
+    if (!DATE_RE.test(date) || !validDate(date)) return fail(400, 'Invalid date')
+    return cached(`day#${MAP_VERSION}#${date}`, () => forecast(date), DAY_TTL)
   }
 
   async function createPlan(rawBody?: string): Promise<ApiResponse> {
@@ -137,6 +141,35 @@ export function makeApi(doc: DynamoDBDocumentClient, table: string): Api {
       if (path === '/api/health') {
         route = 'health'
         return method === 'GET' ? await health() : notAllowed('GET')
+      }
+      if (path === '/api/weather') {
+        route = 'weather'
+        if (method !== 'GET') return notAllowed('GET')
+        try {
+          return json(200, await loadWeather(doc, table), true)
+        } catch {
+          logger.warn('weather unavailable')
+          return fail(503, 'No current forecast')
+        }
+      }
+      const walk = /^\/api\/walk\/([a-z]+)\/([a-z]+)\/([\d-]+)\/(\d{1,4})$/.exec(path)
+      if (walk) {
+        route = 'walk'
+        if (method !== 'GET') return notAllowed('GET')
+        const [, from, to, date, at] = walk
+        const minute = Number(at)
+        if (
+          !validDate(date) ||
+          minute >= 1440 ||
+          from === to ||
+          ![from, to].every((id) => stops.some((s) => s.id === id))
+        )
+          return fail(400, 'Invalid walk')
+        return await cached(
+          `walk#${MAP_VERSION}#${date}#${minute}#${from}#${to}`,
+          () => compareWalks(from, to, date, minute),
+          86400,
+        )
       }
       if (path === '/api/plans') {
         route = 'createPlan'

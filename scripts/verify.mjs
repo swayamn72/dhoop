@@ -64,7 +64,27 @@ try {
   assert.equal(Object.keys(a.forecast.spots).length, 5)
   assert.equal((await send('/api/day/2026-02-30')).statusCode, 400)
   console.log('Forecast computed, written and read back. Five campus spots.')
-  const plan = { date, minute: 855, duration: 60, spot: 'pin', point: [-145, 128] }
+  const routeKey = '/api/walk/library/avenue/' + date + '/855'
+  const first = JSON.parse((await send(routeKey)).body)
+  const cached = JSON.parse((await send(routeKey)).body)
+  assert.equal(first.source, 'computed')
+  assert.equal(cached.source, 'cache')
+  assert.deepEqual(first.forecast, cached.forecast)
+  const { shortest, sunny, count } = cached.forecast
+  assert.equal(Math.round(sunny.sunSeconds - shortest.sunSeconds), 53)
+  assert.equal(Math.round(sunny.seconds - shortest.seconds), 14)
+  assert.equal(count, 22)
+  assert.equal((await send('/api/walk/library/library/' + date + '/855')).statusCode, 400)
+  assert.equal((await send('/api/walk/library/avenue/' + date + '/1450')).statusCode, 400)
+  console.log('22 routes compared. Library to Avenue saved and served from cache.')
+  if (process.argv.includes('--weather')) {
+    const forecast = await send('/api/weather')
+    assert.equal(forecast.statusCode, 200)
+    const cell = await get('weather#iit-v1')
+    assert.deepEqual(JSON.parse(cell.data.S), JSON.parse(forecast.body))
+    console.log('Open-Meteo response verified in DynamoDB Local.')
+  }
+  const plan = { date, minute: 855, duration: 60, spot: 'pin', point: [-145, 130] }
   const saved = await send('/api/plans', plan)
   assert.equal(saved.statusCode, 201)
   const { id, expiresAt } = JSON.parse(saved.body)
