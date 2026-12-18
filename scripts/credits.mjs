@@ -29,6 +29,13 @@ https://opendatacommons.org/licenses/odbl/1-0/
 Download the adapted database at https://github.com/swayamn72/dhoop/blob/main/src/campus.json
 See docs/DATA.md for the projection, adjustments and limitations.
 
+Weather data by Open-Meteo, https://open-meteo.com/, CC BY 4.0
+https://creativecommons.org/licenses/by/4.0/
+The app aggregates hourly cloud, visibility and sunshine estimates for each time window.
+Photographic references for the field comparison (linked, not redistributed)
+Anshultanwar1, https://commons.wikimedia.org/wiki/File:Iitd_main_building_view.jpg
+Mahi zahidi, https://commons.wikimedia.org/wiki/File:Central_library_of_IIT_Delhi.jpg
+
 Original code and illustrated scenes by the Dhoop project, with Codex and Claude Code assistance.
 The map and third-party dependencies keep their own licences. DynamoDB Local is downloaded
 separately from AWS for local development and is subject to the DynamoDB Local License Agreement.

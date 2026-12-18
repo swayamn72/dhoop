@@ -3,6 +3,7 @@ import { Crosshair, Sun, Cloud, MapPinPlus, Box, Layers, MapPin } from 'lucide-r
 import { camera, drawMap, home, type View } from './atlas'
 import { canPin, inBounds, spots, type Spot } from './site'
 import type { Point, Sun as Solar } from './sun'
+import { RouteLayer, type Comparison, type Choice } from './WalkPanel'
 
 type Props = {
   sun: Solar
@@ -14,17 +15,41 @@ type Props = {
   notify: (text: string) => void
   children: ReactNode
   ready: boolean
+  comparing: boolean
+  walks?: Comparison
+  choice: Choice
+  sky: ReactNode
 }
 const clamp = (n: number, a: number, b: number) => Math.min(b, Math.max(a, n))
 const limit = (p: Point): Point => [clamp(p[0], -180, 170), clamp(p[1], -75, 180)]
-export function MapView({ sun, selected, sunny, detail, choose, drop, notify, children, ready }: Props) {
+const walkCenter: Point = [20, 111]
+function overview(v: View, comparing: boolean): View {
+  const portrait = v.width < 610
+  return { ...v, center: comparing ? (portrait ? walkCenter : [0, 103]) : home, zoom: 1 }
+}
+export function MapView({
+  sun,
+  selected,
+  sunny,
+  detail,
+  choose,
+  drop,
+  notify,
+  children,
+  ready,
+  comparing,
+  walks,
+  choice,
+  sky,
+}: Props) {
   const canvas = useRef<HTMLCanvasElement>(null),
     mask = useRef<HTMLCanvasElement | null>(null)
   const [v, view] = useState<View>({ width: 1, height: 1, center: home, zoom: 1, flat: false })
   const [pinMode, setPinMode] = useState(false)
   const drag = useRef<{ x: number; y: number; center: Point; id: number } | null>(null)
   const [moving, move] = useState(false)
-  const cam = camera(v)
+  const viewport = comparing && v.width < 610 ? { ...v, zoom: v.zoom * 0.845 } : v
+  const cam = camera(viewport)
   const small = v.width < 610
   useLayoutEffect(() => {
     const el = canvas.current!
@@ -44,16 +69,17 @@ export function MapView({ sun, selected, sunny, detail, choose, drop, notify, ch
     }))
   }, [selected, detail])
   useLayoutEffect(() => {
-    if (!detail) view((o) => ({ ...o, center: home, zoom: 1 }))
-  }, [detail])
+    if (!detail) view((o) => overview(o, comparing))
+    setPinMode(false)
+  }, [detail, comparing, small])
   useLayoutEffect(() => {
     const id = requestAnimationFrame(() => {
       if (!canvas.current) return
       mask.current ??= document.createElement('canvas')
-      drawMap(canvas.current, mask.current, v, sun, selected)
+      drawMap(canvas.current, mask.current, viewport, sun, comparing ? undefined : selected)
     })
     return () => cancelAnimationFrame(id)
-  }, [v, sun, selected])
+  }, [v, sun, selected, comparing])
   function zoom(factor: number) {
     view((o) => ({ ...o, zoom: clamp(o.zoom * factor, 1, 4) }))
   }
@@ -144,54 +170,69 @@ export function MapView({ sun, selected, sunny, detail, choose, drop, notify, ch
           style={{ left: cam.screen(v.center)[0], top: cam.screen(v.center)[1] }}
         />
       )}
-      <div className="labels">
-        {labels.map((s) => {
-          const [x, y] = cam.screen(s.point),
-            active = selected.id === s.id
-          const lit = sunny.has(s.id)
-          if (!active && detail && Math.hypot(x - focus[0], y - focus[1]) < (small ? 85 : 150))
-            return null
-          return (
-            <button
-              key={s.id}
-              style={{ left: x, top: y }}
-              aria-pressed={active && detail}
-              aria-label={s.name + (!ready ? ', checking' : lit ? ', sunny' : ', shaded')}
-              title={s.name}
-              className={
-                'marker ' +
-                (active ? 'current ' : '') +
-                (lit ? 'lit ' : '') +
-                (small && !active ? 'tiny' : '') +
-                (small && x > v.width * 0.67 ? ' east' : small && x < v.width * 0.3 ? ' west' : '')
-              }
-              onClick={() => {
-                setPinMode(false)
-                choose(s)
-              }}
-            >
-              <i />
-              {s.id === 'pin' || !ready ? <MapPin /> : lit ? <Sun /> : <Cloud />}
-              <span>{s.name}</span>
-            </button>
-          )
-        })}
-      </div>
+      {comparing && walks && <RouteLayer data={walks} choice={choice} cam={cam} />}
+      {!comparing && (
+        <div className="labels">
+          {labels.map((s) => {
+            const [x, y] = cam.screen(s.point),
+              active = selected.id === s.id
+            const lit = sunny.has(s.id)
+            if (!active && detail && Math.hypot(x - focus[0], y - focus[1]) < (small ? 85 : 150))
+              return null
+            return (
+              <button
+                key={s.id}
+                style={{ left: x, top: y }}
+                aria-pressed={active && detail}
+                aria-label={s.name + (!ready ? ', checking' : lit ? ', sunny' : ', shaded')}
+                title={s.name}
+                className={
+                  'marker ' +
+                  (active ? 'current ' : '') +
+                  (lit ? 'lit ' : '') +
+                  (small && !active ? 'tiny' : '') +
+                  (small && x > v.width * 0.67 ? ' east' : small && x < v.width * 0.3 ? ' west' : '')
+                }
+                onClick={() => {
+                  setPinMode(false)
+                  choose(s)
+                }}
+              >
+                <i />
+                {s.id === 'pin' || !ready ? <MapPin /> : lit ? <Sun /> : <Cloud />}
+                <span>{s.name}</span>
+              </button>
+            )
+          })}
+        </div>
+      )}
       <div className="tools">
-        <button
-          className={'overlay drop ' + (pinMode ? 'pressed' : '')}
-          aria-pressed={pinMode}
-          onClick={() => {
-            setPinMode(!pinMode)
-            if (!pinMode) {
-              canvas.current?.focus({ preventScroll: true })
-              notify('Tap outdoors or use arrow keys and Enter.')
-            }
-          }}
-        >
-          <MapPinPlus />
-          {pinMode ? 'Cancel pin' : 'Drop a pin'}
-        </button>
+        {comparing ? (
+          <div className="overlay walk-key">
+            <i />
+            Sun
+            <i />
+            Shade
+            <i />
+            Other route
+          </div>
+        ) : (
+          <button
+            className={'overlay drop ' + (pinMode ? 'pressed' : '')}
+            aria-pressed={pinMode}
+            onClick={() => {
+              setPinMode(!pinMode)
+              if (!pinMode) {
+                canvas.current?.focus({ preventScroll: true })
+                notify('Tap outdoors or use arrow keys and Enter.')
+              }
+            }}
+          >
+            <MapPinPlus />
+            {pinMode ? 'Cancel pin' : 'Drop a pin'}
+          </button>
+        )}
+        {sky}
         <div className="compass" title="North" style={{ transform: 'rotate(' + -cam.yaw + 'rad)' }}>
           <b>N</b>
           <svg viewBox="0 0 24 30">
@@ -221,7 +262,7 @@ export function MapView({ sun, selected, sunny, detail, choose, drop, notify, ch
           className="overlay"
           title="Reset campus view"
           aria-label="Reset campus view"
-          onClick={() => view((o) => ({ ...o, center: home, zoom: 1 }))}
+          onClick={() => view((o) => overview(o, comparing))}
         >
           <Crosshair />
         </button>

@@ -23,7 +23,11 @@ import {
   CloudSun,
   CalendarPlus,
   LoaderCircle,
+  Footprints,
 } from 'lucide-react'
+import { defaultPair, readPair, useWalk, walkLink, WalkPanel, type Choice } from './WalkPanel'
+import { useSky, SkyChip, Conditions, caution } from './Conditions'
+import { Observations, Evidence } from './Observations'
 import { spots, site, coordinates, pinSpot, type Spot } from './site'
 import {
   forecast,
@@ -47,6 +51,7 @@ import { MapView } from './MapView'
 import { Timeline } from './Timeline'
 import './style.css'
 import './panels.css'
+import './extras.css'
 
 const Picture = memo(Scenery)
 const query = new URLSearchParams(location.search)
@@ -93,7 +98,15 @@ function App() {
     [source, setSource] = useState<Source>('loading')
   const [chosen, select] = useState<Spot>(),
     [playing, play] = useState(false)
-  const [modal, open] = useState<'share' | 'about' | null>(null)
+  const [modal, open] = useState<'share' | 'about' | 'sky' | 'evidence' | 'route' | null>(null)
+  const [pair, setPair] = useState(() => (query.has('plan') ? null : readPair(query)))
+  const [choice, pick] = useState<Choice>(query.get('choice') === 'shortest' ? 'shortest' : 'sunny')
+  const walks = useWalk(pair, date, minute, playing)
+  const sky = useSky(
+    date,
+    minute,
+    pair ? Math.ceil((walks?.result[choice].seconds ?? 300) / 60) : duration,
+  )
   const [message, say] = useState('')
   const [pinNote, note] = useState('')
   const [pinOrigin, origin] = useState<Spot>()
@@ -177,9 +190,14 @@ function App() {
     origin(undefined)
     if (innerWidth <= 800) window.scrollTo({ top: 0, behavior: 'instant' })
   }
-  function show(which: 'about' | 'share') {
+  function show(which: NonNullable<typeof modal>) {
     play(false)
     open(which)
+  }
+  function switchMode(walk: boolean) {
+    choose()
+    setPair(walk ? defaultPair : null)
+    pick('sunny')
   }
   const pinWindows = useMemo(
     () => (chosen?.id === 'pin' ? windows(site, chosen.point, date) : []),
@@ -225,7 +243,7 @@ function App() {
         <button
           className="brand"
           onClick={() => {
-            choose()
+            switchMode(false)
             jump(initialMinute, initialDate)
             durationSet(30)
           }}
@@ -239,6 +257,16 @@ function App() {
           <b>IIT Delhi</b>
           <span>, New Delhi</span>
         </div>
+        <nav className="modes" aria-label="Campus activities">
+          <button aria-pressed={!pair} onClick={() => switchMode(false)}>
+            <Sun />
+            Sunny spots
+          </button>
+          <button aria-pressed={!!pair} onClick={() => switchMode(true)}>
+            <Footprints />
+            Sun walks
+          </button>
+        </nav>
         <div className="actions">
           <button className="help" onClick={() => show('about')} aria-label="How it works">
             <HelpCircle />
@@ -246,19 +274,21 @@ function App() {
           </button>
           <button
             className="solid"
-            disabled={!ready}
-            title={'Share ' + selected.name}
-            onClick={() => show('share')}
+            disabled={pair ? !walks : !ready}
+            title={pair ? 'Share this walk' : 'Share ' + selected.name}
+            onClick={() => show(pair ? 'route' : 'share')}
           >
             <Share2 />
-            Share<span> spot</span>
+            Share<span>{pair ? ' walk' : ' spot'}</span>
           </button>
         </div>
       </header>
       <main>
-        <aside className="sidebar" aria-label="Plan your break">
+        <aside className={'sidebar' + (pair ? ' walking' : '')} aria-label="Plan your break">
           <div className="filters">
-            {chosen ? (
+            {pair ? (
+              <h1>Sun walks</h1>
+            ) : chosen ? (
               <button className="back" onClick={() => choose()}>
                 <ArrowLeft /> All spots
               </button>
@@ -269,7 +299,7 @@ function App() {
               <label className="choice date">
                 <CalendarDays />
                 {date === indiaTime().date
-                  ? 'Today, ' + dateLabel(date).split(', ').pop()
+                  ? 'Today, ' + dateLabel(date).split(' ').slice(-2).join(' ')
                   : dateLabel(date)}
                 <ChevronDown />
                 <input
@@ -288,28 +318,53 @@ function App() {
                   }}
                 />
               </label>
-              <label className="choice duration">
-                <Clock3 />
-                {duration} min
-                <ChevronDown />
-                <select
-                  aria-label="Break length"
-                  value={duration}
-                  onChange={(e) => {
-                    play(false)
-                    durationSet(Number(e.target.value))
-                  }}
+              {pair ? (
+                <button
+                  className="choice duration"
+                  aria-label="Departure time on timeline"
+                  onClick={() => document.querySelector<HTMLInputElement>('.timebar input')?.focus()}
                 >
-                  {durations.map((d) => (
-                    <option key={d} value={d}>
-                      {d} min
-                    </option>
-                  ))}
-                </select>
-              </label>
+                  <Clock3 />
+                  {time(minute)} IST
+                </button>
+              ) : (
+                <label className="choice duration">
+                  <Clock3 />
+                  {duration} min
+                  <ChevronDown />
+                  <select
+                    aria-label="Break length"
+                    value={duration}
+                    onChange={(e) => {
+                      play(false)
+                      durationSet(Number(e.target.value))
+                    }}
+                  >
+                    {durations.map((d) => (
+                      <option key={d} value={d}>
+                        {d} min
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
             </div>
           </div>
-          {!ready ? (
+          {pair ? (
+            <WalkPanel
+              pair={pair}
+              change={(p) => {
+                play(false)
+                setPair(p)
+              }}
+              data={walks?.result}
+              minute={minute}
+              choice={choice}
+              pick={pick}
+              sky={sky.summary}
+              source={walks?.source}
+            />
+          ) : !ready ? (
             <div className="loading">
               <LoaderCircle />
               Checking shadows…
@@ -318,6 +373,11 @@ function App() {
             <Detail
               key={selected.id + coordinates(selected.point)}
               {...{ plan, slots, sun, selected, range, pinNote, jump, findSun }}
+              skyWarning={
+                sky.summary?.condition === 'fog' || sky.summary?.condition === 'cloud'
+                  ? caution(sky.summary)
+                  : ''
+              }
               share={() => show('share')}
               undo={pinOrigin ? () => choose(pinOrigin) : undefined}
             />
@@ -325,7 +385,7 @@ function App() {
             <div className="results">
               <div className="list-heading">
                 <span>
-                  {fits} of {spots.length} sunny for {duration} min
+                  {fits} of {spots.length} fit in clear skies
                 </span>
                 <span>At {time(minute)}</span>
               </div>
@@ -359,13 +419,17 @@ function App() {
               </div>
             </div>
           )}
-          <button className="model" onClick={() => show('about')}>
+          <button className="model" onClick={() => show('sky')}>
             <Info />
-            Clear-sky estimate · Fog may reduce sun
+            {caution(sky.summary)}
           </button>
         </aside>
         <MapView
           {...{ sun, selected, choose, notify, sunny, ready }}
+          comparing={!!pair}
+          choice={choice}
+          walks={walks?.result}
+          sky={<SkyChip sky={sky} show={() => show('sky')} />}
           detail={!!chosen}
           drop={(p: Point) => choose(pinSpot(p))}
         >
@@ -381,7 +445,17 @@ function App() {
       </main>
       {modal && (
         <Dialog close={() => open(null)}>
-          {modal === 'about' ? <About source={source} /> : <Share {...{ plan, selected, slots }} />}
+          {modal === 'route' && pair ? (
+            <WalkShare link={walkLink(pair, date, minute, choice)} />
+          ) : modal === 'sky' ? (
+            <Conditions sky={sky} />
+          ) : modal === 'evidence' ? (
+            <Evidence />
+          ) : modal === 'about' ? (
+            <About source={source} evidence={() => show('evidence')} />
+          ) : (
+            <Share {...{ plan, selected, slots }} />
+          )}
         </Dialog>
       )}
       <div role="status" className={'toast ' + (message ? 'visible' : '')}>
@@ -401,6 +475,7 @@ function Detail({
   share,
   jump,
   findSun,
+  skyWarning,
   undo,
 }: {
   plan: Plan
@@ -412,6 +487,7 @@ function Detail({
   share: () => void
   jump: (m: number) => void
   findSun: () => void
+  skyWarning: string
   undo?: () => void
 }) {
   const { minute, duration } = plan
@@ -444,6 +520,7 @@ function Detail({
                 ? 'Blocked by ' + blocker + '.'
                 : 'In shade at this time.'}
         </p>
+        {skyWarning && <p>{skyWarning}</p>}
       </div>
       {!fits && (
         <button className="solid wide" onClick={findSun}>
@@ -495,6 +572,7 @@ function Detail({
       <a className="external" href={directions(selected)} target="_blank" rel="noreferrer">
         Open in Google Maps <ArrowUpRight />
       </a>
+      <Observations spot={selected} />
     </div>
   )
 }
@@ -523,7 +601,7 @@ function Dialog({ close, children }: { close: () => void; children: React.ReactN
     </dialog>
   )
 }
-function About({ source }: { source: Source }) {
+function About({ source, evidence }: { source: Source; evidence: () => void }) {
   const [mode, setMode] = useState('Checking DynamoDB…')
   useEffect(() => {
     request('health')
@@ -544,28 +622,78 @@ function About({ source }: { source: Source }) {
       </p>
       <p>
         <b>What’s estimated?</b> We trace sunlight every minute at 65 cm above ground. Building outlines
-        come from OpenStreetMap. Heights and tree canopies are estimates. Fog, cloud, access and seating
-        aren’t verified.
+        come from OpenStreetMap. Heights and tree canopies are estimates. The separate weather forecast
+        covers the campus area. Access and seating aren’t verified.
       </p>
+      <p>
+        <b>Sun walks.</b> We compare loop-free paths up to 35% longer than the shortest. We check light
+        at the time you reach each segment and rank by the share of the walk in direct sun.
+      </p>
+      <button className="external check-link" onClick={evidence}>
+        Compare with campus photos <ArrowUpRight />
+      </button>
       <div className="aws">
         <strong>
           <Database /> {mode}
         </strong>
         <p>
           {source === 'device'
-            ? 'Using on-device calculations. Sharing requires the database.'
+            ? 'Using on-device calculations. Saving a spot requires the database. Walk links still work.'
             : source === 'loading'
               ? 'Loading forecast…'
               : source === 'cache'
                 ? 'Daily forecast loaded from cache.'
                 : 'Daily forecast computed and stored.'}{' '}
-          AWS SDK for JavaScript reads forecasts and saves shared plans. AWS Lambda Powertools logs API
-          errors.
+          AWS SDK for JavaScript caches weather and routes and saves shared spots. AWS Lambda Powertools
+          logs API errors.
         </p>
       </div>
       <a className="external" href="/LICENSES.txt" target="_blank" rel="noreferrer">
         Data and credits <ArrowUpRight />
       </a>
+    </>
+  )
+}
+function WalkShare({ link }: { link: string }) {
+  const [feedback, set] = useState('')
+  const input = useRef<HTMLInputElement>(null)
+  return (
+    <>
+      <h2 id="modalTitle">Share this walk</h2>
+      <p>
+        Reopen the route with the same start, destination and departure time. The weather forecast may
+        change.
+      </p>
+      <div className="linkrow">
+        <input
+          ref={input}
+          value={link}
+          readOnly
+          aria-label="Walk link"
+          onClick={(e) => e.currentTarget.select()}
+        />
+        <button
+          className="solid"
+          onClick={async () => {
+            input.current?.select()
+            try {
+              await navigator.clipboard.writeText(link)
+              set('Copied')
+            } catch {
+              set('Link selected. Copy it manually.')
+            }
+          }}
+        >
+          <Copy />
+          Copy
+        </button>
+      </div>
+      <div className="feedback" role="status">
+        {feedback}
+      </div>
+      {['localhost', '127.0.0.1'].includes(location.hostname) && (
+        <small>This local link works on this computer only.</small>
+      )}
     </>
   )
 }
@@ -639,7 +767,7 @@ function Share({ plan, selected, slots }: { plan: Plan; selected: Spot; slots: L
       <p className="planStatus">
         <CloudSun />
         {fits
-          ? 'Sunny for the full break'
+          ? 'Full break fits in clear skies'
           : active
             ? 'Shade from ' + time(active.end)
             : 'In shade at this time'}

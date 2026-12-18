@@ -1,7 +1,7 @@
 {
   "name": "dhoop",
   "version": "1.0.0",
-  "description": "Find winter sunlight for a full break at IIT Delhi.",
+  "description": "Find a sunnier walk to class or winter sunlight for a full break at IIT Delhi.",
   "scripts": {
     "db": "node scripts/dynamo.mjs",
     "dev": "vite",
