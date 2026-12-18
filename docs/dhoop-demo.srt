@@ -1,0 +1,147 @@
+1
+00:00:00,160 --> 00:00:04,523
+It's two fifteen on a cold
+December afternoon at IIT Delhi. You've
+
+2
+00:00:04,523 --> 00:00:08,885
+just left the library, and you
+have an hour until class.
+
+3
+00:00:09,520 --> 00:00:12,645
+The grass outside is in
+shade. Would you wait here,
+
+4
+00:00:12,645 --> 00:00:15,770
+or could you find sunshine
+just a few steps away?
+
+5
+00:00:16,400 --> 00:00:19,388
+Meet Dhoop, a winter sunlight
+map. Pick a date, a
+
+6
+00:00:19,388 --> 00:00:22,375
+time, and how long you
+want to stay outside.
+
+7
+00:00:23,000 --> 00:00:26,925
+Watch the shadows move. As the
+sun crosses the campus, the
+
+8
+00:00:26,925 --> 00:00:30,850
+list ranks spots by how much
+continuous sunlight they have left.
+
+9
+00:00:31,480 --> 00:00:35,505
+At two fifteen, the coffee corner still
+looks sunny. But it will fall
+
+10
+00:00:35,505 --> 00:00:39,530
+into shade in twenty three minutes.
+That's too short for our break.
+
+11
+00:00:40,160 --> 00:00:43,760
+Let's look at Library Green. A
+tree blocks the sun here,
+
+12
+00:00:43,760 --> 00:00:47,360
+and even the next sunny stretch
+lasts only fifty one minutes.
+
+13
+00:00:48,000 --> 00:00:51,925
+Tap Find Sun Nearby. The app
+checks a grid around us, tracing
+
+14
+00:00:51,925 --> 00:00:55,850
+a ray for every minute of
+the break before suggesting a spot.
+
+15
+00:00:56,480 --> 00:01:00,968
+Here it found one about seven metres
+northeast. The whole hour fits. We
+
+16
+00:01:00,968 --> 00:01:05,455
+can also drop our own pin
+anywhere outdoors in the study area.
+
+17
+00:01:06,080 --> 00:01:09,480
+Let's send this spot to
+a friend. One link saves
+
+18
+00:01:09,480 --> 00:01:12,880
+the point, date, time and
+duration for seven days.
+
+19
+00:01:13,520 --> 00:01:17,758
+Opening that link restores the same
+break. Our friend can see the
+
+20
+00:01:17,758 --> 00:01:21,995
+full window, open the coordinates in
+Maps or save a calendar event.
+
+21
+00:01:22,640 --> 00:01:26,473
+Under the hood, the app
+projects sunlight past real
+
+22
+00:01:26,473 --> 00:01:30,307
+OpenStreetMap building outlines. Heights and
+tree canopies are estimates, so
+
+23
+00:01:30,307 --> 00:01:34,140
+fog and actual shade can
+change what you find.
+
+24
+00:01:34,760 --> 00:01:38,935
+This demo runs locally using
+the AWS SDK for
+
+25
+00:01:38,935 --> 00:01:43,110
+JavaScript and DynamoDB Local.
+The first request computes
+
+26
+00:01:43,110 --> 00:01:47,285
+five forecasts. The next reads
+them from the database.
+
+27
+00:01:47,920 --> 00:01:53,195
+Here is the saved plan read back
+through the AWS SDK. The same
+
+28
+00:01:53,195 --> 00:01:58,470
+code is packaged for Lambda, with
+an AWS SAM template for deployment.
+
+29
+00:01:59,120 --> 00:02:01,595
+One hour between classes. Seven metres
+
+30
+00:02:01,595 --> 00:02:04,070
+to a sunnier break. That's Dhoop.
