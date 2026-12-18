@@ -1,0 +1,48 @@
+{
+  "name": "dhoop",
+  "version": "1.0.0",
+  "description": "Find winter sunlight for a full break at IIT Delhi.",
+  "scripts": {
+    "db": "node scripts/dynamo.mjs",
+    "dev": "vite",
+    "test": "vitest run --pool=threads",
+    "typecheck": "tsc --noEmit",
+    "build": "tsc --noEmit && vite build && npm run bundle",
+    "bundle": "esbuild server/cloud.ts --platform=node --target=node22 --bundle --outfile=dist/handler.cjs",
+    "preview": "vite preview",
+    "verify": "node scripts/verify.mjs"
+  },
+  "license": "MIT",
+  "type": "module",
+  "private": true,
+  "dependencies": {
+    "@aws-lambda-powertools/logger": "^2.37.0",
+    "@aws-sdk/client-dynamodb": "^3.1193.0",
+    "@aws-sdk/lib-dynamodb": "^3.1193.0",
+    "@fontsource-variable/dm-sans": "^5.3.1",
+    "@fontsource-variable/manrope": "^5.3.2",
+    "lucide-react": "^1.94.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "suncalc": "^1.9.0"
+  },
+  "devDependencies": {
+    "@ffmpeg-installer/ffmpeg": "^1.1.0",
+    "@napi-rs/canvas": "^1.2.1",
+    "@types/node": "^22.20.8",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@types/suncalc": "^1.9.2",
+    "esbuild": "^0.28.2",
+    "fflate": "^0.8.4",
+    "jsdom": "^29.1.1",
+    "playwright-core": "^1.66.1",
+    "prettier": "^3.10.3",
+    "typescript": "^5.9.3",
+    "vite": "^8.4.4",
+    "vitest": "^4.1.12"
+  },
+  "engines": {
+    "node": ">=22.12"
+  }
+}

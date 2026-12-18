@@ -1,0 +1,11 @@
+node_modules/
+dist/
+.work/
+.aws-sam/
+.env*
+*.log
+*.local
+.cache/
+coverage/
+test-results/
+.DS_Store
