@@ -10,7 +10,8 @@
     "build": "tsc --noEmit && vite build && npm run bundle",
     "bundle": "esbuild server/cloud.ts --platform=node --target=node22 --bundle --outfile=dist/handler.cjs",
     "preview": "vite preview",
-    "verify": "node scripts/verify.mjs"
+    "verify": "node scripts/verify.mjs",
+    "credits": "node scripts/credits.mjs"
   },
   "license": "MIT",
   "type": "module",
@@ -27,16 +28,12 @@
     "suncalc": "^1.9.0"
   },
   "devDependencies": {
-    "@ffmpeg-installer/ffmpeg": "^1.1.0",
-    "@napi-rs/canvas": "^1.2.1",
     "@types/node": "^22.20.8",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "@types/suncalc": "^1.9.2",
     "esbuild": "^0.28.2",
     "fflate": "^0.8.4",
-    "jsdom": "^29.1.1",
-    "playwright-core": "^1.66.1",
     "prettier": "^3.10.3",
     "typescript": "^5.9.3",
     "vite": "^8.4.4",
